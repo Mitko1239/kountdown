@@ -66,6 +66,17 @@ Open the widget settings to configure:
 - Completion notifications
 - Completion sound and sound file path
 
+Durations and targets are typed into a single field each; a hint below the
+field shows how the input was understood.
+
+| Field    | Examples                                                                 |
+|----------|--------------------------------------------------------------------------|
+| Duration | `00:05:00`, `5:00` (min:sec), `1d 02:00:00`, `90` (minutes), `1h 30m`, `1.5h`, `45s` |
+| Target   | `2026-12-31 20:00`, `31.12.2026 20:00`, `31.12.`, `20:00`, `8pm`, `tomorrow 9:00`, `+2h`, `in 1h 30m` |
+
+A target without a date means the next time that clock time comes around.
+Relative targets (`+2h`) are fixed to a date when they are entered.
+
 The default completion sound is:
 
 ```text

@@ -12,7 +12,7 @@ KCM.SimpleKCM {
     property string cfg_pinnedTimerId
 
     property bool loadingEditor: false
-    property bool syncingTargetControls: false
+    property real now: Date.now()
     property string selectedId: ""
     property string selectedMode: "duration"
     readonly property bool hasSelection: timerListView.currentIndex >= 0 && timerListView.currentIndex < timerModel.count
@@ -54,6 +54,11 @@ KCM.SimpleKCM {
         for (var i = 0; i < count; ++i) if (timerModel.get(i).timerId === wantedId) return wantedId
         return timerModel.get(0).timerId
     }
+    function setFields(values) {
+        if (loadingEditor || !hasSelection) return
+        for (var role in values) timerModel.setProperty(timerListView.currentIndex, role, values[role])
+        serialize()
+    }
     function setField(role, value) {
         if (loadingEditor || !hasSelection) return
         timerModel.setProperty(timerListView.currentIndex, role, value)
@@ -63,17 +68,15 @@ KCM.SimpleKCM {
     // ---- Formatting ---------------------------------------------------------
 
     function twoDigits(value) { return Utils.twoDigits(value) }
-    function daysInMonth(year, month) { return new Date(year, month, 0).getDate() }
-    function parseDateOrNow(value) {
-        var ms = Utils.parseDateTime(value)
-        return ms > 0 ? new Date(ms) : new Date()
-    }
     function displayName(name) {
         var trimmed = String(name || "").trim()
         return trimmed !== "" ? trimmed : i18n("Timer")
     }
     function summary(mode, targetDateTime, h, m, s) {
-        if (mode === "datetime") return targetDateTime
+        if (mode === "datetime") {
+            var ms = Utils.parseDateTime(targetDateTime)
+            return ms > 0 ? Utils.formatDateTimeShort(new Date(ms)) : targetDateTime
+        }
         var r = ""
         if (h > 0) r = i18n("%1 h", h)
         if (m > 0) r += (r ? " " : "") + i18n("%1 min", m)
@@ -91,50 +94,65 @@ KCM.SimpleKCM {
             selectedMode = it.mode === "datetime" ? "datetime" : "duration"
             timerName.text = it.timerName
             modeCombo.currentIndex = selectedMode === "datetime" ? 1 : 0
-            durationHours.value = it.durationHours
-            durationMinutes.value = it.durationMinutes
-            durationSeconds.value = it.durationSeconds
-            targetDateTime.text = it.targetDateTime
-            syncControlsFromTarget()
+            durationField.text = Utils.formatDurationInput(it.durationHours, it.durationMinutes, it.durationSeconds)
+            var targetMs = Utils.parseDateTime(it.targetDateTime)
+            targetField.text = targetMs > 0 ? Utils.formatDateTimeShort(new Date(targetMs)) : it.targetDateTime
         } else {
             selectedId = ""
         }
         loadingEditor = false
     }
+    // Stores a target picked with the buttons and shows it in the field.
     function setTarget(date) {
-        targetDateTime.text = Utils.formatDateTime(date)
-        setField("targetDateTime", targetDateTime.text)
+        targetField.text = Utils.formatDateTimeShort(date)
+        setField("targetDateTime", Utils.formatDateTime(date))
     }
-    function syncControlsFromTarget() {
-        var date = parseDateOrNow(targetDateTime.text)
-        syncingTargetControls = true
-        yearSpin.value = date.getFullYear()
-        monthSpin.value = date.getMonth() + 1
-        daySpin.to = daysInMonth(yearSpin.value, monthSpin.value)
-        daySpin.value = Math.min(date.getDate(), daySpin.to)
-        hourSpin.value = date.getHours()
-        minuteSpin.value = date.getMinutes()
-        secondSpin.value = date.getSeconds()
-        syncingTargetControls = false
-    }
-    function syncTargetFromControls() {
-        if (syncingTargetControls) return
-        var maxDay = daysInMonth(yearSpin.value, monthSpin.value)
-        daySpin.to = maxDay
-        if (daySpin.value > maxDay) daySpin.value = maxDay
-        setTarget(new Date(yearSpin.value, monthSpin.value - 1, daySpin.value, hourSpin.value, minuteSpin.value, secondSpin.value))
+    // Stores what was typed when it parses; an invalid entry is not saved.
+    function commitTypedTarget() {
+        var ms = Utils.parseTargetInput(targetField.text, Date.now())
+        if (ms > 0) setField("targetDateTime", Utils.formatDateTime(new Date(ms)))
     }
     function adjustTarget(seconds) {
-        var date = parseDateOrNow(targetDateTime.text)
-        setTarget(new Date(date.getTime() + seconds * 1000))
-        syncControlsFromTarget()
+        var ms = Utils.parseTargetInput(targetField.text, Date.now())
+        setTarget(new Date((ms > 0 ? ms : Date.now()) + seconds * 1000))
     }
     function ensureTargetDateTimeValue() {
-        if (Utils.parseDateTime(targetDateTime.text) > 0) return
+        if (Utils.parseTargetInput(targetField.text, Date.now()) > 0) return
         var inOneHour = new Date(Date.now() + 3600 * 1000)
         inOneHour.setMinutes(0, 0, 0)
         setTarget(inOneHour)
-        syncControlsFromTarget()
+    }
+    // Stores a typed duration when it parses; an invalid entry is not saved.
+    function commitTypedDuration() {
+        if (!durationField.valid) return
+        var t = durationField.parsedSeconds
+        setFields({ durationHours: Math.floor(t / 3600), durationMinutes: Math.floor(t % 3600 / 60), durationSeconds: t % 60 })
+    }
+    function humanDuration(totalSeconds) {
+        var days = Math.floor(totalSeconds / 86400), hours = Math.floor(totalSeconds % 86400 / 3600)
+        var minutes = Math.floor(totalSeconds % 3600 / 60), seconds = totalSeconds % 60, parts = []
+        if (days > 0) parts.push(i18np("%1 day", "%1 days", days))
+        if (hours > 0) parts.push(i18np("%1 hour", "%1 hours", hours))
+        if (minutes > 0) parts.push(i18np("%1 minute", "%1 minutes", minutes))
+        if (seconds > 0) parts.push(i18np("%1 second", "%1 seconds", seconds))
+        return parts.join(", ")
+    }
+    function relativeText(targetMs, nowMs) {
+        var diff = Math.abs(targetMs - nowMs)
+        var days = Math.floor(diff / 86400000), hours = Math.floor(diff % 86400000 / 3600000), minutes = Math.floor(diff % 3600000 / 60000)
+        var parts = []
+        if (days > 0) parts.push(i18np("%1 day", "%1 days", days))
+        if (hours > 0) parts.push(i18np("%1 hour", "%1 hours", hours))
+        if (days === 0 && minutes > 0) parts.push(i18np("%1 minute", "%1 minutes", minutes))
+        if (parts.length === 0) return targetMs >= nowMs ? i18n("in less than a minute") : i18n("just now")
+        return targetMs >= nowMs ? i18n("in %1", parts.join(", ")) : i18n("%1 ago", parts.join(", "))
+    }
+    function targetHint(text, nowMs) {
+        var ms = Utils.parseTargetInput(text, nowMs)
+        if (ms <= 0) return i18n("Try 2026-12-31 20:00, 31.12., 20:00, tomorrow 9:00 or +2h")
+        var date = new Date(ms)
+        return date.toLocaleDateString(Qt.locale(), Locale.LongFormat) + ", "
+            + date.toLocaleTimeString(Qt.locale(), Locale.ShortFormat) + " · " + relativeText(ms, nowMs)
     }
 
     // ---- List actions -------------------------------------------------------
@@ -163,6 +181,12 @@ KCM.SimpleKCM {
     }
 
     ListModel { id: timerModel }
+    Timer {
+        interval: 30000
+        repeat: true
+        running: root.selectedMode === "datetime"
+        onTriggered: root.now = Date.now()
+    }
 
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
@@ -305,118 +329,102 @@ KCM.SimpleKCM {
                 }
             }
 
-            QQC2.TextField {
-                id: targetDateTime
+            ColumnLayout {
                 visible: root.selectedMode === "datetime"
                 Kirigami.FormData.label: i18n("Target:")
-                readOnly: true
-                placeholderText: "2026-12-31 23:59:00"
-            }
+                Kirigami.FormData.buddyFor: targetField
+                spacing: Kirigami.Units.smallSpacing
 
-            RowLayout {
-                visible: root.selectedMode === "datetime"
-                Kirigami.FormData.label: i18n("Date:")
-                QQC2.SpinBox {
-                    id: yearSpin
-                    Accessible.name: i18n("Year")
-                    from: 1970
-                    to: 9999
-                    textFromValue: (value, locale) => String(value)
-                    onValueModified: root.syncTargetFromControls()
+                RowLayout {
+                    spacing: Kirigami.Units.smallSpacing
+                    QQC2.TextField {
+                        id: targetField
+                        readonly property bool valid: Utils.parseTargetInput(text, root.now) > 0
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 12
+                        placeholderText: "2026-12-31 23:59"
+                        onTextEdited: root.commitTypedTarget()
+                        onEditingFinished: {
+                            var ms = Utils.parseTargetInput(text, Date.now())
+                            if (ms > 0) text = Utils.formatDateTimeShort(new Date(ms))
+                        }
+                    }
+                    QQC2.Button {
+                        text: i18n("Now")
+                        icon.name: "clock"
+                        onClicked: root.setTarget(new Date())
+                    }
                 }
-                QQC2.SpinBox {
-                    id: monthSpin
-                    Accessible.name: i18n("Month")
-                    from: 1
-                    to: 12
-                    onValueModified: root.syncTargetFromControls()
-                }
-                QQC2.SpinBox {
-                    id: daySpin
-                    Accessible.name: i18n("Day")
-                    from: 1
-                    to: 31
-                    onValueModified: root.syncTargetFromControls()
-                }
-            }
-
-            RowLayout {
-                visible: root.selectedMode === "datetime"
-                Kirigami.FormData.label: i18n("Time:")
-                QQC2.SpinBox {
-                    id: hourSpin
-                    Accessible.name: i18n("Hour")
-                    from: 0
-                    to: 23
-                    onValueModified: root.syncTargetFromControls()
-                }
-                QQC2.SpinBox {
-                    id: minuteSpin
-                    Accessible.name: i18n("Minute")
-                    from: 0
-                    to: 59
-                    onValueModified: root.syncTargetFromControls()
-                }
-                QQC2.SpinBox {
-                    id: secondSpin
-                    Accessible.name: i18n("Second")
-                    from: 0
-                    to: 59
-                    onValueModified: root.syncTargetFromControls()
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: root.targetHint(targetField.text, root.now)
+                    color: targetField.valid ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
+                    opacity: targetField.valid ? 0.7 : 1
+                    font: Kirigami.Theme.smallFont
+                    wrapMode: Text.WordWrap
                 }
             }
 
             RowLayout {
                 visible: root.selectedMode === "datetime"
                 Kirigami.FormData.label: i18n("Adjust:")
-                QQC2.Button {
-                    text: i18n("Now")
-                    onClicked: {
-                        root.setTarget(new Date())
-                        root.syncControlsFromTarget()
+                spacing: Kirigami.Units.smallSpacing
+
+                Repeater {
+                    model: [
+                        { label: i18n("−1 d"), seconds: -86400 },
+                        { label: i18n("−1 h"), seconds: -3600 },
+                        { label: i18n("−1 min"), seconds: -60 }
+                    ]
+                    QQC2.Button {
+                        required property var modelData
+                        text: modelData.label
+                        onClicked: root.adjustTarget(modelData.seconds)
                     }
                 }
-                QQC2.Button {
-                    text: i18n("-1 hour")
-                    onClicked: root.adjustTarget(-3600)
-                }
-                QQC2.Button {
-                    text: i18n("+1 hour")
-                    onClicked: root.adjustTarget(3600)
-                }
-                QQC2.Button {
-                    text: i18n("-1 min")
-                    onClicked: root.adjustTarget(-60)
-                }
-                QQC2.Button {
-                    text: i18n("+1 min")
-                    onClicked: root.adjustTarget(60)
+                Item { Layout.preferredWidth: Kirigami.Units.largeSpacing }
+                Repeater {
+                    model: [
+                        { label: i18n("+1 min"), seconds: 60 },
+                        { label: i18n("+1 h"), seconds: 3600 },
+                        { label: i18n("+1 d"), seconds: 86400 }
+                    ]
+                    QQC2.Button {
+                        required property var modelData
+                        text: modelData.label
+                        onClicked: root.adjustTarget(modelData.seconds)
+                    }
                 }
             }
 
-            QQC2.SpinBox {
-                id: durationHours
+            ColumnLayout {
                 visible: root.selectedMode === "duration"
-                Kirigami.FormData.label: i18n("Hours:")
-                from: 0
-                to: 999999
-                onValueModified: root.setField("durationHours", value)
-            }
-            QQC2.SpinBox {
-                id: durationMinutes
-                visible: root.selectedMode === "duration"
-                Kirigami.FormData.label: i18n("Minutes:")
-                from: 0
-                to: 59
-                onValueModified: root.setField("durationMinutes", value)
-            }
-            QQC2.SpinBox {
-                id: durationSeconds
-                visible: root.selectedMode === "duration"
-                Kirigami.FormData.label: i18n("Seconds:")
-                from: 0
-                to: 59
-                onValueModified: root.setField("durationSeconds", value)
+                Kirigami.FormData.label: i18n("Duration:")
+                Kirigami.FormData.buddyFor: durationField
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.TextField {
+                    id: durationField
+                    readonly property int parsedSeconds: Utils.parseDurationInput(text)
+                    readonly property bool valid: parsedSeconds > 0 && parsedSeconds < 999999 * 3600
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 12
+                    placeholderText: "00:05:00"
+                    onTextEdited: root.commitTypedDuration()
+                    onEditingFinished: {
+                        if (!valid) return
+                        var t = parsedSeconds
+                        text = Utils.formatDurationInput(Math.floor(t / 3600), Math.floor(t % 3600 / 60), t % 60)
+                    }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: durationField.valid ? root.humanDuration(durationField.parsedSeconds)
+                        : (durationField.parsedSeconds === 0 ? i18n("The duration must be longer than zero")
+                                                             : i18n("Try 00:05:00, 5:00, 90m or 1h 30m"))
+                    color: durationField.valid ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
+                    opacity: durationField.valid ? 0.7 : 1
+                    font: Kirigami.Theme.smallFont
+                    wrapMode: Text.WordWrap
+                }
             }
         }
     }
