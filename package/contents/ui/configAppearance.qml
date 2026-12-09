@@ -18,7 +18,7 @@ KCM.SimpleKCM {
         QQC2.CheckBox {
             id: notificationsEnabled
             Kirigami.FormData.label: i18n("Notifications:")
-            text: i18n("Notify when the timer finishes")
+            text: i18n("Notify when a timer finishes")
         }
         QQC2.CheckBox {
             id: soundEnabled

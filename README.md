@@ -7,14 +7,17 @@ specific date and time.
 
 ## Features
 
-- Duration or date/time countdowns
+- Multiple countdowns in a single widget, each running independently
+- Duration countdowns with start, pause/resume, stop, and restart
+- Date/time countdowns that run on their own until the target is reached
 - Custom timer names
-- Compact panel representation and expanded popup view
+- Compact panel representation showing a pinned timer, and an expanded popup
+  listing every timer with its own controls
 - Optional seconds in the panel
 - Desktop notification when a timer finishes
 - Optional configurable completion sound
 - Context-menu actions for starting, stopping, restarting, and copying the
-  remaining time
+  pinned timer, plus stopping all timers
 - Quick target adjustment by one hour or one minute
 
 ## Requirements
@@ -56,8 +59,9 @@ Stop both preview windows with `Ctrl+C`.
 
 Open the widget settings to configure:
 
-- Countdown type, target, and duration
-- Timer name
+- The list of timers: add, remove, reorder, and choose which one is shown in
+  the panel
+- Each timer's name, countdown type, target, and duration
 - Whether seconds are shown in the panel
 - Completion notifications
 - Completion sound and sound file path
@@ -67,6 +71,11 @@ The default completion sound is:
 ```text
 /usr/share/sounds/ocean/stereo/alarm-clock-elapsed.oga
 ```
+
+## Upgrading from 1.x
+
+On first load, version 2 moves the single timer from 1.x (including a running
+countdown) into the new timer list as its first, pinned timer.
 
 ## License
 
