@@ -123,9 +123,12 @@ KCM.SimpleKCM {
         setTarget(inOneHour)
     }
     // Stores a typed duration when it parses; an invalid entry is not saved.
+    // Parses the text directly: in onTextEdited the field's bindings still hold
+    // the value from before the keystroke.
+    function isValidDuration(seconds) { return seconds > 0 && seconds < 999999 * 3600 }
     function commitTypedDuration() {
-        if (!durationField.valid) return
-        var t = durationField.parsedSeconds
+        var t = Utils.parseDurationInput(durationField.text)
+        if (!isValidDuration(t)) return
         setFields({ durationHours: Math.floor(t / 3600), durationMinutes: Math.floor(t % 3600 / 60), durationSeconds: t % 60 })
     }
     function humanDuration(totalSeconds) {
@@ -405,13 +408,14 @@ KCM.SimpleKCM {
                 QQC2.TextField {
                     id: durationField
                     readonly property int parsedSeconds: Utils.parseDurationInput(text)
-                    readonly property bool valid: parsedSeconds > 0 && parsedSeconds < 999999 * 3600
+                    readonly property bool valid: root.isValidDuration(parsedSeconds)
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 12
                     placeholderText: "00:05:00"
                     onTextEdited: root.commitTypedDuration()
                     onEditingFinished: {
-                        if (!valid) return
-                        var t = parsedSeconds
+                        root.commitTypedDuration()
+                        var t = Utils.parseDurationInput(text)
+                        if (!root.isValidDuration(t)) return
                         text = Utils.formatDurationInput(Math.floor(t / 3600), Math.floor(t % 3600 / 60), t % 60)
                     }
                 }
