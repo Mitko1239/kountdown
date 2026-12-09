@@ -1,7 +1,7 @@
 # Kountdown
 
-Kountdown is a KDE Plasma 6 countdown widget for tracking a duration or a
-specific date and time.
+Kountdown is a KDE Plasma 6 widget for tracking several countdowns at once,
+each counting down a duration or to a specific date and time.
 
 ![Kountdown preview](.github/kountdown_preview.png)
 
@@ -16,9 +16,10 @@ specific date and time.
 - Optional seconds in the panel
 - Desktop notification when a timer finishes
 - Optional configurable completion sound
-- Context-menu actions for starting, stopping, restarting, and copying the
-  pinned timer, plus stopping all timers
-- Quick target adjustment by one hour or one minute
+- Context-menu actions for starting, pausing, stopping, restarting, and copying
+  the pinned timer, plus stopping all timers
+- Free-form duration and target input (`1h 30m`, `20:00`, `tomorrow 9:00`,
+  `+2h`, …) and quick target adjustment by a day, an hour, or a minute
 
 ## Requirements
 
