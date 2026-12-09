@@ -7,11 +7,11 @@
             }
         ],
         "Category": "Utilities",
-        "Description": "A countdown timer for a date, time, or duration",
+        "Description": "Multiple countdown timers for a date, time, or duration",
         "Icon": "chronometer",
         "Id": "com.mitko1239.kountdown",
         "Name": "Kountdown",
-        "Version": "1.2"
+        "Version": "2.0"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "KPackageStructure": "Plasma/Applet"
